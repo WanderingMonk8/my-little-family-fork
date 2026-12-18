@@ -6,7 +6,7 @@ const ALIAS={cat:'cream_korat',dog:'maltese',rabbit:'rabbit_white',guinea_pig:'g
 function spriteSrc(id){ let k=id; if(!SPRITES[k]) k=ALIAS[id]||'cream_korat'; return 'data:image/png;base64,'+(SPRITES[k]||SPRITES.cream_korat); }
 function moodEmoji(c){ if(!c) return ''; if(c.health<40||c.hunger<22) return '💧'; if(c.energy<28) return '💤'; if(c.mood>=72) return '✨'; if(c.mood>=50) return '💕'; return ''; }
 export function setup(ctx){
-  const tab=ctx.ui.registerDrawerTab({id:'companion',title:'My Little Companion',shortName:'펫',description:'대화방별 공동 반려동물 돌보기와 육성일지',keywords:['pet','companion','반려동물','펫','육성'],headerTitle:'우리의 작은 가족',iconSvg:ICON});
+  const tab=ctx.ui.registerDrawerTab({id:'companion',title:'My Little Family',shortName:'펫',description:'대화방별 공동 반려동물 돌보기와 육성일지',keywords:['pet','family','companion','반려동물','펫','육성'],headerTitle:'우리의 작은 가족',iconSvg:ICON});
   const style=ctx.dom.addStyle(`
     .mlc{color:var(--lumiverse-text);font-size:13px;padding:12px;max-width:760px;margin:auto;box-sizing:border-box}
     .mlc *{box-sizing:border-box}.mlc button,.mlc input,.mlc select,.mlc textarea{font:inherit}
@@ -68,7 +68,7 @@ export function setup(ctx){
   function render(){
     if(!root.isConnected)tab.root.appendChild(root);
     const body=!state?(available?'<section class="mlc-card">불러오는 중…</section>':home()):view==='care'?care():view==='diary'?diary():view==='memories'?memories():home();
-    root.innerHTML=`<header class="mlc-hero"><div class="mlc-muted">MY LITTLE COMPANION</div><div class="mlc-title">우리의 작은 가족 🐾</div><div class="mlc-muted">대화방마다 한 마리 · 캐릭터와 유저의 공동 육성</div></header>
+    root.innerHTML=`<header class="mlc-hero"><div class="mlc-muted">MY LITTLE FAMILY</div><div class="mlc-title">우리의 작은 가족 🐾</div><div class="mlc-muted">대화방마다 한 마리 · 캐릭터와 유저의 공동 육성</div></header>
       <nav class="mlc-row">${[['home','펫 홈'],['care','돌보기'],['diary','육성일지'],['memories','추억 앨범']].map(([k,n])=>`<button class="mlc-btn" data-view="${k}" aria-pressed="${view===k}">${n}</button>`).join('')}</nav>
       ${busy?'<p class="mlc-muted">저장 중…</p>':''}${error?`<p role="alert" style="color:var(--lumiverse-danger,#e66)">${esc(error)}</p>`:''}${body}
       <p class="mlc-row"><button class="mlc-btn" data-action="reload">새로고침</button></p>`;

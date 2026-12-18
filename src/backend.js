@@ -136,9 +136,9 @@ spindle.onFrontendMessage(async (payload, userId) => {
     await save(chatId, state);
     reply({ type: 'state', requestId: payload.requestId, chatAvailable: true, state }, userId);
   } catch (err) {
-    spindle.log.error('[My Little Companion] ' + (err && err.stack ? err.stack : err));
+    spindle.log.error('[My Little Family] ' + (err && err.stack ? err.stack : err));
     reply({ type: 'error', requestId: payload && payload.requestId, message: (err && err.message) || '처리 중 오류가 발생했습니다.' }, userId);
   }
 });
 
-spindle.log.info('My Little Companion backend ready (event-tracked chat, chat-scoped storage).');
+spindle.log.info('My Little Family backend ready (event-tracked chat, chat-scoped storage).');
