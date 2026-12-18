@@ -1,0 +1,15 @@
+{
+  "version": "0.1.0",
+  "name": "My Little Companion",
+  "identifier": "my_little_companion",
+  "author": "희님",
+  "github": "https://github.com/show1485-hub/My-lolvey-pet",
+  "homepage": "https://github.com/show1485-hub/My-lolvey-pet",
+  "description": "대화방마다 한 마리의 현실 반려동물을 캐릭터와 유저가 함께 돌보고 성장·일지를 기록합니다.",
+  "permissions": [
+    "chats"
+  ],
+  "entry_backend": "src/backend.js",
+  "entry_frontend": "src/frontend.js",
+  "minimum_lumiverse_version": "1.3.0"
+}
