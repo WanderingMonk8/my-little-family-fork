@@ -32,7 +32,7 @@ export function setup(ctx){
   let currentChatId=null; let seq=0; const pending=new Set();
   const root=document.createElement('div');root.className='mlc';tab.root.appendChild(root);
   const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const send=(type,data={})=>{const requestId='mlc-'+(++seq);pending.add(requestId);busy=true;error='';if(type==='care'||type==='diary')petHop=true;render();ctx.sendToBackend({type,requestId,chatId:currentChatId,...data});};
+  const send=(type,data={})=>{const requestId='mlc-'+(++seq);pending.add(requestId);busy=true;error='';if(type==='care'||type==='diary'||type==='event')petHop=true;render();ctx.sendToBackend({type,requestId,chatId:currentChatId,...data});};
   const dateLabel=d=>d?new Date(d+'T00:00:00').toLocaleDateString('ko-KR'):'미설정';
   const age=d=>d?Math.max(0,Math.floor((new Date().setHours(0,0,0,0)-new Date(d+'T00:00:00').getTime())/86400000)):0;
   const stat=(label,n)=>`<div class="mlc-stat"><b>${label} · ${n}/100</b><div class="mlc-bar"><i style="width:${Math.max(0,Math.min(100,Number(n)||0))}%"></i></div></div>`;
@@ -58,6 +58,7 @@ export function setup(ctx){
     if(!state?.pet)return createForm();
     const p=state.pet,d=age(p.birthDate);
     return `<section class="mlc-hero">${petBlock()}<div class="mlc-muted">OUR LITTLE FAMILY</div><div class="mlc-title">${esc(p.name)}</div><div>${esc(p.speciesLabel||SPECIES[p.species]||'')} · 약 ${d}일</div><p class="mlc-muted">생일 ${dateLabel(p.birthDate)} · 입양일 ${dateLabel(p.adoptedAt)} · ${esc(p.sex)} · 성격 ${esc(p.personality||'미설정')}</p></section>
+    <p class="mlc-row" style="justify-content:center;margin:0 0 4px"><button class="mlc-btn" data-action="event">🎲 오늘의 한 컷</button></p>
     <section class="mlc-card"><b>오늘의 컨디션</b><div class="mlc-grid">${stat('기분',state.care.mood)}${stat('건강',state.care.health)}${stat('포만감',state.care.hunger)}${stat('수분',state.care.hydration)}${stat('에너지',state.care.energy)}${stat('위생',state.care.hygiene)}</div></section>
     <section class="mlc-card"><b>우리와의 유대감</b><p class="mlc-muted">펫은 캐릭터와 유저를 구분해 인식해요.</p><div class="mlc-grid">${stat('캐릭터',state.bond.character)}${stat('유저',state.bond.user)}</div></section>
     <section class="mlc-card"><b>최근 일상</b>${state.diary.slice(-3).reverse().map(e=>`<div class="mlc-log"><b>${dateLabel(e.date)} · ${esc(e.type)}</b><p>${esc(e.text)}</p></div>`).join('')||'<p class="mlc-muted">아직 기록이 없습니다.</p>'}</section>`;
@@ -92,6 +93,7 @@ export function setup(ctx){
     const b=e.target.closest('button');if(!b)return;
     if(b.dataset.view){view=b.dataset.view;render();}
     else if(b.dataset.action==='reload')send('load');
+    else if(b.dataset.action==='event')send('event');
     else if(b.dataset.care)send('care',{action:b.dataset.care,actor:root.querySelector('#mlc-actor')?.value||'user'});
   });
   root.addEventListener('submit',e=>{
