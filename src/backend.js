@@ -42,7 +42,7 @@ function summary(s) {
     `상태: 기분 ${s.care.mood}/100, 건강 ${s.care.health}/100, 에너지 ${s.care.energy}/100, 포만감 ${s.care.hunger}/100`,
     `유대감: 캐릭터 ${s.bond.character}/100, 유저 ${s.bond.user}/100`,
     `최근 기록: ${s.diary.slice(-3).map(x => x.date + ' ' + x.text).join(' / ') || '없음'}`,
-    '펫은 캐릭터와 유저를 구분해 인식한다. 기록되지 않은 사건을 사실처럼 지어내지 않고, 유저의 행동·감정은 대신 정하지 않는다.'
+    `이 반려동물 ${p.name}은(는) 지금 장면에 실제로 함께 있다. 상황이 맞으면 자연스럽게 등장시키거나 언급하고, 현재 상태·최근 일에 맞게 반응해도 좋다(캐릭터와 유저를 구분해 인식한다). 단, 억지로 끼워넣지 말고, 기록되지 않은 사건을 지어내지 말며, 유저의 행동·감정·대사는 대신 정하지 않는다.`
   ].join('\n');
 }
 function log(s, text, type = '일상') {
@@ -117,8 +117,8 @@ try {
       if (!s.pet) return messages;
       const ev = maybeAutoEvent(s);          // 종종 생활 이벤트 발생
       if (ev) { try { await save(chatId, s); } catch (e) {} }
-      const injected = { role: 'system', content: '[우리의 작은 가족 — 반려동물 현재 상황]\n' + summary(s) };
-      return { messages: [...messages, injected], breakdown: [{ messageIndex: messages.length, name: 'My Little Family — 펫 상황' }] };
+      const injected = { role: 'system', content: '[우리의 작은 가족 — 이 대화방의 반려동물]\n' + summary(s) };
+      return { messages: [injected, ...messages], breakdown: [{ messageIndex: 0, name: 'My Little Family — 펫 상황' }] };
     } catch (e) { return messages; }
   }, 60);
 } catch (e) { spindle.log && spindle.log.error && spindle.log.error('[My Little Family] interceptor 등록 실패: ' + e); }
