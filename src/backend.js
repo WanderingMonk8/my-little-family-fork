@@ -41,8 +41,9 @@ function log(s,text,type='일상') {
   s.diary.push({id:Date.now()+'-'+Math.random().toString(36).slice(2,7),date:today(),type,text:String(text).slice(0,500)});
   s.diary=s.diary.slice(-150);
 }
-async function load() {
-  const chat=await spindle.chats.getActive();
+async function load(userId) {
+  // Operator-scoped extensions must resolve the active chat in the originating user's context.
+  const chat=await spindle.chats.getActive(userId);
   if(!chat) return {chat:null,state:null};
   const raw=await spindle.variables.chat.get(chat.id,STATE_KEY);
   let state;
