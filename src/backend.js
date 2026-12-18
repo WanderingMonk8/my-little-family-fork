@@ -62,7 +62,7 @@ async function reply(userId,payload,s,chat) {
 spindle.onFrontendMessage(async (payload,userId)=>{
   try {
     if(!payload || typeof payload.type!=='string') return;
-    const {chat,state}=await load();
+    const {chat,state}=await load(userId);
     if(payload.type==='load') {
       if(!chat) return spindle.sendToFrontend({type:'state',requestId:payload.requestId,chatAvailable:false},userId);
       return await reply(userId,payload,state,chat);
