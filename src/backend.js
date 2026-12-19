@@ -1,6 +1,6 @@
 // My Little Family — backend
-// 상태는 chat-scoped 변수 저장(userId 불필요), 활성 채팅은 이벤트로 추적,
-// 생성 직전 인터셉터로 펫 상황을 프롬프트에 자동 주입(서사 반영) + 종종 생활 이벤트.
+// State is stored in chat-scoped variables (userId not needed); the active chat is tracked via events;
+// an interceptor just before generation automatically injects the pet's status into the prompt (narrative integration) + occasional life events.
 const STATE_KEY = 'mlc_pet_state';
 const PROMPT_KEY = 'companion_pet';
 
@@ -32,57 +32,57 @@ function ageDays(date) {
   const now = new Date(today() + 'T00:00:00');
   return Number.isNaN(birth.getTime()) ? 0 : Math.max(0, Math.floor((now - birth) / 86400000));
 }
-function stage(days) { return days < 90 ? '아기' : days < 365 ? '유년기' : days < 2555 ? '성체' : '노년기'; }
+function stage(days) { return days < 90 ? 'Baby' : days < 365 ? 'Young' : days < 2555 ? 'Adult' : 'Senior'; }
 function summary(s) {
-  if (!s.pet) return '이 대화방에는 아직 공동 반려동물이 등록되지 않았다.';
+  if (!s.pet) return 'No shared pet has been registered in this chat yet.';
   const p = s.pet, days = ageDays(p.birthDate);
   return [
-    `공동 반려동물: ${p.name} (${p.speciesLabel || p.species}${p.breed ? ', ' + p.breed : ''})`,
-    `생일: ${p.birthDate}, 나이: 약 ${days}일, 성장 단계: ${stage(days)}, 성격: ${p.personality || '미설정'}`,
-    `상태: 기분 ${s.care.mood}/100, 건강 ${s.care.health}/100, 에너지 ${s.care.energy}/100, 포만감 ${s.care.hunger}/100`,
-    `유대감: 캐릭터 ${s.bond.character}/100, 유저 ${s.bond.user}/100`,
-    `최근 기록: ${s.diary.slice(-3).map(x => x.date + ' ' + x.text).join(' / ') || '없음'}`,
-    `이 반려동물 ${p.name}은(는) 지금 장면에 실제로 함께 있다. 상황이 맞으면 자연스럽게 등장시키거나 언급하고, 현재 상태·최근 일에 맞게 반응해도 좋다(캐릭터와 유저를 구분해 인식한다). 단, 억지로 끼워넣지 말고, 기록되지 않은 사건을 지어내지 말며, 유저의 행동·감정·대사는 대신 정하지 않는다.`
+    `Shared pet: ${p.name} (${p.speciesLabel || p.species}${p.breed ? ', ' + p.breed : ''})`,
+    `Birthday: ${p.birthDate}, age: about ${days} days, growth stage: ${stage(days)}, personality: ${p.personality || 'not set'}`,
+    `Status: mood ${s.care.mood}/100, health ${s.care.health}/100, energy ${s.care.energy}/100, fullness ${s.care.hunger}/100`,
+    `Bond: character ${s.bond.character}/100, user ${s.bond.user}/100`,
+    `Recent log: ${s.diary.slice(-3).map(x => x.date + ' ' + x.text).join(' / ') || 'none'}`,
+    `This pet, ${p.name}, is actually present in the current scene. When it fits the situation, feel free to have them appear or be mentioned naturally, and you may react in line with their current state and recent activities (they recognize the character and the user separately). However, do not force them in, do not invent events that are not recorded, and do not decide the user's actions, feelings, or dialogue for them.`
   ].join('\n');
 }
-function log(s, text, type = '일상') {
+function log(s, text, type = 'Daily') {
   s.diary.push({ id: Date.now() + '-' + Math.random().toString(36).slice(2, 7), date: today(), type, text: String(text).slice(0, 500) });
   s.diary = s.diary.slice(-150);
 }
 
-// ── 생활 이벤트 (펫 단독 행동만, 유저/캐릭터 행동을 강제하지 않음) ──
+// ── Life events (pet-only actions; never force user/character actions) ──
 const EVENTS = [
-  { t: '{n}이(가) 햇볕 드는 자리에서 늘어지게 낮잠을 잤다.', care: { energy: 7, mood: 2 } },
-  { t: '{n}이(가) 창밖의 참새를 한참 구경했다.', care: { mood: 4 } },
-  { t: '{n}이(가) 몰래 간식 봉지를 노리다 들켰다.', care: { mood: 3, hygiene: -2 } },
-  { t: '{n}이(가) 빈 상자를 발견하고 쏙 들어가 앉았다.', care: { mood: 5 } },
-  { t: '{n}이(가) 발라당 누워 배를 보이며 뒹굴었다.', care: { mood: 3 }, bond: 3 },
-  { t: '{n}이(가) 제 꼬리를 쫓아 빙글빙글 돌았다.', care: { energy: -4, mood: 5 } },
-  { t: '{n}이(가) 좋아하는 장난감을 물어다 자랑했다.', care: { mood: 5 }, bond: 3 },
-  { t: '{n}이(가) 조용히 그루밍하며 털을 골랐다.', care: { hygiene: 6 } },
-  { t: '{n}이(가) 폭신한 방석을 앞발로 꾹꾹 눌렀다.', care: { mood: 4 } },
-  { t: '{n}이(가) 문 앞에서 기다리다 꾸벅 졸았다.', care: { energy: 3, mood: 1 } },
-  { t: '{n}이(가) 재채기를 하고 스스로 놀랐다.', care: { mood: 2 } },
-  { t: '{n}이(가) 물그릇을 엎을 뻔하다 멈칫했다.', care: { mood: 2, hydration: -3 } },
-  { t: '{n}이(가) 이불 속으로 파고들어 자리를 잡았다.', care: { energy: 5, mood: 3 } },
-  { t: '{n}이(가) 바스락 소리에 귀를 쫑긋 세웠다.', care: { mood: 2 } }
+  { t: '{n} stretched out and took a long nap in a sunny spot.', care: { energy: 7, mood: 2 } },
+  { t: '{n} spent a long while watching the sparrows outside the window.', care: { mood: 4 } },
+  { t: '{n} was caught sneaking after the bag of treats.', care: { mood: 3, hygiene: -2 } },
+  { t: '{n} found an empty box and hopped right inside.', care: { mood: 5 } },
+  { t: '{n} flopped onto their back and rolled around, showing their belly.', care: { mood: 3 }, bond: 3 },
+  { t: '{n} chased their own tail in circles.', care: { energy: -4, mood: 5 } },
+  { t: '{n} fetched their favorite toy and showed it off proudly.', care: { mood: 5 }, bond: 3 },
+  { t: '{n} quietly groomed and tidied their fur.', care: { hygiene: 6 } },
+  { t: '{n} kneaded a soft cushion with their front paws.', care: { mood: 4 } },
+  { t: '{n} waited by the door and nodded off.', care: { energy: 3, mood: 1 } },
+  { t: '{n} sneezed and startled themself.', care: { mood: 2 } },
+  { t: '{n} almost tipped over the water bowl, then paused.', care: { mood: 2, hydration: -3 } },
+  { t: '{n} burrowed under the blanket and settled in.', care: { energy: 5, mood: 3 } },
+  { t: '{n} perked up their ears at a rustling sound.', care: { mood: 2 } }
 ];
 function applyEvent(s, ev) {
   for (const [k, v] of Object.entries(ev.care || {})) s.care[k] = clamp(s.care[k] + v);
   if (ev.bond) { const who = Math.random() < 0.5 ? 'user' : 'character'; s.bond[who] = clamp(s.bond[who] + ev.bond); }
   const text = ev.t.replace('{n}', s.pet.name);
-  log(s, text, '이벤트');
+  log(s, text, 'Event');
   s.lastEventAt = Date.now();
   return text;
 }
 function maybeAutoEvent(s) {
   if (!s.pet) return null;
-  if (Date.now() - (s.lastEventAt || 0) < 9 * 60 * 1000) return null; // 9분 쿨다운
+  if (Date.now() - (s.lastEventAt || 0) < 9 * 60 * 1000) return null; // 9-minute cooldown
   if (Math.random() > 0.28) return null;
   return applyEvent(s, EVENTS[Math.floor(Math.random() * EVENTS.length)]);
 }
 
-// ── 활성 채팅 추적 ──
+// ── Active chat tracking ──
 let lastChatId = null;
 function track(p) { if (p && typeof p.chatId === 'string' && p.chatId) lastChatId = p.chatId; }
 for (const ev of ['CHAT_SWITCHED', 'CHAT_CHANGED', 'MESSAGE_SENT', 'USER_MESSAGE_RENDERED', 'CHARACTER_MESSAGE_RENDERED']) {
@@ -107,7 +107,7 @@ async function save(chatId, s) {
 }
 function reply(msg, userId) { spindle.sendToFrontend(msg, userId && String(userId).length ? userId : undefined); }
 
-// ── 서사 반영: 생성 직전 펫 상황을 시스템 메시지로 주입 (프리셋 수정 불필요) ──
+// ── Narrative integration: inject the pet's status as a system message just before generation (no preset edits needed) ──
 try {
   spindle.registerInterceptor(async (messages, context) => {
     try {
@@ -115,22 +115,22 @@ try {
       if (!chatId) return messages;
       const s = await loadStateByChat(chatId);
       if (!s.pet) return messages;
-      const ev = maybeAutoEvent(s);          // 종종 생활 이벤트 발생
+      const ev = maybeAutoEvent(s);          // occasionally trigger a life event
       if (ev) { try { await save(chatId, s); } catch (e) {} }
-      const injected = { role: 'system', content: '[우리의 작은 가족 — 이 대화방의 반려동물]\n' + summary(s) };
-      return { messages: [injected, ...messages], breakdown: [{ messageIndex: 0, name: 'My Little Family — 펫 상황' }] };
+      const injected = { role: 'system', content: '[Our Little Family — the pet in this chat]\n' + summary(s) };
+      return { messages: [injected, ...messages], breakdown: [{ messageIndex: 0, name: 'My Little Family — Pet Status' }] };
     } catch (e) { return messages; }
   }, 60);
-} catch (e) { spindle.log && spindle.log.error && spindle.log.error('[My Little Family] interceptor 등록 실패: ' + e); }
+} catch (e) { spindle.log && spindle.log.error && spindle.log.error('[My Little Family] failed to register interceptor: ' + e); }
 
 const CARE_ACTIONS = {
-  feed:   { text: '밥을 챙겨 주었다',            care: { hunger: 25, mood: 3 },            bond: 2 },
-  water:  { text: '신선한 물을 갈아 주었다',       care: { hydration: 30 },                 bond: 1 },
-  walk:   { text: '함께 산책했다',               care: { mood: 12, energy: -8, hunger: -5 }, bond: 5 },
-  play:   { text: '함께 놀아 주었다',            care: { mood: 14, energy: -10 },          bond: 4 },
-  cuddle: { text: '부드럽게 쓰다듬고 교감했다',     care: { mood: 8 },                       bond: 4 },
-  rest:   { text: '편히 쉴 수 있도록 도왔다',       care: { energy: 20, mood: 2 },            bond: 1 },
-  clean:  { text: '생활 공간과 위생을 정리했다',     care: { hygiene: 20 },                   bond: 1 }
+  feed:   { text: 'served a meal',                                care: { hunger: 25, mood: 3 },            bond: 2 },
+  water:  { text: 'gave fresh water',                             care: { hydration: 30 },                 bond: 1 },
+  walk:   { text: 'went for a walk together',                     care: { mood: 12, energy: -8, hunger: -5 }, bond: 5 },
+  play:   { text: 'played together',                              care: { mood: 14, energy: -10 },          bond: 4 },
+  cuddle: { text: 'gently petted and bonded',                     care: { mood: 8 },                       bond: 4 },
+  rest:   { text: 'helped them rest comfortably',                 care: { energy: 20, mood: 2 },            bond: 1 },
+  clean:  { text: 'cleaned the living space and kept it hygienic', care: { hygiene: 20 },                   bond: 1 }
 };
 
 spindle.onFrontendMessage(async (payload, userId) => {
@@ -144,29 +144,29 @@ spindle.onFrontendMessage(async (payload, userId) => {
       return reply({ type: 'state', requestId: payload.requestId, chatAvailable: true, state }, userId);
     }
     if (payload.type === 'create') {
-      if (state.pet) throw new Error('이 대화방에는 이미 반려동물이 있습니다.');
+      if (state.pet) throw new Error('This chat already has a pet.');
       const p = payload.pet || {};
-      if (!String(p.name || '').trim() || !p.species) throw new Error('이름과 동물 종류를 입력해 주세요.');
+      if (!String(p.name || '').trim() || !p.species) throw new Error('Please enter a name and animal species.');
       state.pet = {
         name: String(p.name).trim().slice(0, 30), species: String(p.species),
         speciesLabel: String(p.speciesLabel || p.species), breed: String(p.breed || '').slice(0, 60),
-        sex: String(p.sex || '미상'), birthDate: p.birthDate || today(), adoptedAt: today(),
-        personality: String(p.personality || '아직 알아가는 중').slice(0, 100)
+        sex: String(p.sex || 'Unknown'), birthDate: p.birthDate || today(), adoptedAt: today(),
+        personality: String(p.personality || 'Still getting to know each other').slice(0, 100)
       };
-      log(state, `${state.pet.name}을(를) 가족으로 맞이했다. 함께 돌보기 시작했다.`, '첫 만남');
+      log(state, `Welcomed ${state.pet.name} into the family and started caring for them together.`, 'First Meeting');
     } else {
-      if (!state.pet) throw new Error('먼저 이 대화방의 반려동물을 등록해 주세요.');
+      if (!state.pet) throw new Error('Please register a pet for this chat first.');
       if (payload.type === 'care') {
         const a = CARE_ACTIONS[payload.action];
-        if (!a) throw new Error('알 수 없는 돌봄 행동입니다.');
+        if (!a) throw new Error('Unknown care action.');
         for (const [k, v] of Object.entries(a.care)) state.care[k] = clamp(state.care[k] + v);
         const actor = payload.actor === 'character' ? 'character' : 'user';
         state.bond[actor] = clamp(state.bond[actor] + a.bond);
-        log(state, `${actor === 'character' ? '캐릭터' : '유저'}가 ${state.pet.name}에게 ${a.text}.`, '돌봄');
+        log(state, `${actor === 'character' ? 'The character' : 'The user'} looked after ${state.pet.name} — ${a.text}.`, 'Care');
       } else if (payload.type === 'diary') {
         const note = String(payload.text || '').trim();
-        if (!note) throw new Error('기록할 내용을 입력해 주세요.');
-        log(state, note, String(payload.category || '일상').slice(0, 20));
+        if (!note) throw new Error('Please enter something to record.');
+        log(state, note, String(payload.category || 'Daily').slice(0, 20));
       } else if (payload.type === 'event') {
         applyEvent(state, EVENTS[Math.floor(Math.random() * EVENTS.length)]);
       } else {
@@ -178,7 +178,7 @@ spindle.onFrontendMessage(async (payload, userId) => {
     reply({ type: 'state', requestId: payload.requestId, chatAvailable: true, state }, userId);
   } catch (err) {
     spindle.log.error('[My Little Family] ' + (err && err.stack ? err.stack : err));
-    reply({ type: 'error', requestId: payload && payload.requestId, message: (err && err.message) || '처리 중 오류가 발생했습니다.' }, userId);
+    reply({ type: 'error', requestId: payload && payload.requestId, message: (err && err.message) || 'An error occurred while processing.' }, userId);
   }
 });
 

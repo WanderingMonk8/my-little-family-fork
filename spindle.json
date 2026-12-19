@@ -3,9 +3,9 @@
   "name": "My Little Family",
   "identifier": "my_little_companion",
   "author": "희님",
-  "github": "https://github.com/show1485-hub/My-Little-Family",
-  "homepage": "https://github.com/show1485-hub/My-Little-Family",
-  "description": "대화방마다 한 마리의 현실 반려동물을 캐릭터와 유저가 함께 돌보고 성장·일지를 기록합니다.",
+  "github": "https://github.com/WanderingMonk8/my-little-family-fork",
+  "homepage": "https://github.com/WanderingMonk8/my-little-family-fork",
+  "description": "In each chat, the character and user care for and raise one real-world pet together, recording its growth and diary.",
   "permissions": [
     "chats",
     "interceptor"

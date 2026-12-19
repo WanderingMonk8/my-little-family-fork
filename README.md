@@ -1,6 +1,6 @@
-# My Little Companion
+# My Little Family
 
-Lumiverse Spindle extension for raising one shared real-world pet in each chat.
+English translation fork of [show1485-hub/My-lolvey-pet](https://github.com/show1485-hub/My-lolvey-pet). Lumiverse Spindle extension for raising one shared real-world pet in each chat.
 
 ## Features
 - One independent pet per chat
@@ -12,9 +12,9 @@ Lumiverse Spindle extension for raising one shared real-world pet in each chat.
 
 ## Install
 Install this public repository from Lumiverse's Spindle extensions panel:
-https://github.com/show1485-hub/My-lolvey-pet
+https://github.com/WanderingMonk8/my-little-family-fork
 
-Enable the extension, open a character chat, and use the **펫** drawer tab.
+Enable the extension, open a character chat, and use the **Pet** drawer tab.
 Add `{{@companion_pet}}` to the character prompt to provide the latest pet summary.
 
 ## Data
@@ -22,3 +22,7 @@ The extension stores state in the chat-scoped variable `mlc_pet_state` and promp
 
 ## Status
 MVP 0.1.0. Syntax and archive checks passed; installation and runtime behavior still require verification in the target Lumiverse environment.
+
+## Credits & License
+- Original project and author: [show1485-hub/My-lolvey-pet](https://github.com/show1485-hub/My-lolvey-pet) by 희님 (Heenim).
+- This repository is an English translation fork. The upstream repository does not include a license file, so all rights to the original work remain with its author. This fork preserves attribution to the original author.
