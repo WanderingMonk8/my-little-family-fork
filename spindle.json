@@ -1,5 +1,5 @@
 {
-  "version": "0.5.1",
+  "version": "0.6.0",
   "name": "My Little Family",
   "identifier": "my_little_companion",
   "author": "희님",
@@ -8,7 +8,8 @@
   "description": "In each chat, the character and user care for and raise one real-world pet together, recording its growth and diary.",
   "permissions": [
     "chats",
-    "interceptor"
+    "interceptor",
+    "ui_panels"
   ],
   "entry_backend": "src/backend.js",
   "entry_frontend": "src/frontend.js",

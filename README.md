@@ -9,6 +9,10 @@ English translation fork of [show1485-hub/My-lolvey-pet](https://github.com/show
 - Per-chat diary and memories
 - Persistent state through Lumiverse chat variables
 - Welfare-first: offline time alone never reduces health or needs
+- Optional floating pet widget: a draggable avatar of the active pet
+  - Hover over it (or double-tap on mobile) to see its main stats
+  - Right-click (or long-press on mobile) for care actions
+  - Enable it with the **Floating Pet Widget** checkbox in the Pet tab (requires the `ui_panels` permission)
 
 ## Install
 Install this public repository from Lumiverse's Spindle extensions panel:

@@ -3,6 +3,10 @@ const SPECIES={"cream_korat":"Cream Korean Shorthair","calico":"Calico Cat","gra
 const GROUPS=[["Cats",["cream_korat","calico","gray_cat","silver_tabby","siamese","persian","cheese_tabby","scottish_fold"]],["Dogs",["poodle","bichon","shiba","golden","maltese","corgi","dachshund","white_dog","pug"]],["Small Animals",["guinea_brown","guinea_calico","chinchilla","gerbil","hamster","ferret","hedgehog","sugar_glider"]],["Rabbits",["rabbit_white","rabbit_brown","rabbit_spotted"]],["Birds",["parrot","java_sparrow"]],["Other",["otter"]]];
 const ICON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 20s-8-4.5-8-10a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.5-8 10-8 10Z"/></svg>';
 const ALIAS={cat:'cream_korat',dog:'maltese',rabbit:'rabbit_white',guinea_pig:'guinea_brown',hamster:'hamster',bird:'parrot',other:'otter'};
+const CARE_UI=[['feed','🍚 Feed'],['water','💧 Fresh Water'],['walk','🦮 Walk'],['play','🧸 Play'],['cuddle','🤲 Cuddle'],['rest','🛏️ Help Rest'],['clean','🧼 Hygiene']];
+const WIDGET_SIZE=64;
+const WIDGET_ENABLED_KEY='pet:widgetEnabled';
+const WIDGET_POS_KEY='pet:widgetPos';
 function spriteSrc(id){ let k=id; if(!SPRITES[k]) k=ALIAS[id]||'cream_korat'; return 'data:image/png;base64,'+(SPRITES[k]||SPRITES.cream_korat); }
 function moodEmoji(c){ if(!c) return ''; if(c.health<40||c.hunger<22) return '💧'; if(c.energy<28) return '💤'; if(c.mood>=72) return '✨'; if(c.mood>=50) return '💕'; return ''; }
 export function setup(ctx){
@@ -27,12 +31,39 @@ export function setup(ctx){
     .mlc-mood{position:absolute;top:0;left:62%;font-size:20px;animation:mlcfloat 2.1s ease-in-out infinite;pointer-events:none}
     @keyframes mlcfloat{0%,100%{transform:translateY(2px);opacity:.65}50%{transform:translateY(-7px);opacity:1}}
     .mlc-prev{height:84px}.mlc-prev .mlc-sprite{height:76px;animation:mlcbob 2.6s ease-in-out infinite}
+    .mlc-widget-opt{display:flex;align-items:flex-start;gap:8px;border:1px solid var(--lumiverse-border);border-radius:12px;padding:9px 10px;margin:0 0 10px;background:var(--lumiverse-fill-subtle);cursor:pointer}
+    .mlc-widget-opt input{margin:2px 0 0;accent-color:var(--lumiverse-primary);flex:0 0 auto}
+    .mlc-widget-opt-text{display:flex;flex-direction:column;gap:2px;min-width:0}
+    .mlc-widget-opt-text b{font-size:12px}
+    .mlc-w-root{position:relative;width:100%;height:100%;display:flex;align-items:center;justify-content:center;cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none}
+    .mlc-w-root:active{cursor:grabbing}
+    .mlc-w-sprite{height:56px;width:auto;max-width:64px;image-rendering:pixelated;image-rendering:crisp-edges;animation:mlcbob 2.6s ease-in-out infinite;transform-origin:bottom center;pointer-events:none;-webkit-user-drag:none;user-select:none;filter:drop-shadow(0 2px 3px rgba(0,0,0,.35))}
+    .mlc-w-sprite.hop{animation:mlchop .55s ease}
+    .mlc-w-panel{position:absolute;z-index:20;width:210px;padding:9px 10px;border:1px solid var(--lumiverse-border);border-radius:12px;background:var(--lumiverse-bg,#1f1f23);color:var(--lumiverse-text);box-shadow:var(--lumiverse-shadow-lg,0 8px 24px rgba(0,0,0,.35));opacity:0;visibility:hidden;pointer-events:none;transform:translateY(4px);transition:opacity .14s ease,transform .14s ease,visibility .14s ease;font-size:11px;line-height:1.35;text-align:left;cursor:default}
+    .mlc-w-panel.open{opacity:1;visibility:visible;pointer-events:auto;transform:translateY(0)}
+    .mlc-w-head{display:flex;align-items:baseline;gap:5px;flex-wrap:wrap;margin-bottom:6px}
+    .mlc-w-head b{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:110px}
+    .mlc-w-head small{font-size:10px;color:var(--lumiverse-text-muted);margin-left:auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:88px}
+    .mlc-w-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 7px}
+    .mlc-w-stat{display:grid;grid-template-columns:1fr auto;align-items:center;gap:2px 4px;padding:4px 6px;border-radius:8px;background:var(--lumiverse-fill-subtle,var(--lumiverse-bg,transparent))}
+    .mlc-w-stat span{font-size:10px;color:var(--lumiverse-text-muted);white-space:nowrap}
+    .mlc-w-stat b{font-size:10px}
+    .mlc-w-stat i{grid-column:1/-1;display:block;height:4px;border-radius:4px;overflow:hidden;background:var(--lumiverse-fill,var(--lumiverse-border))}
+    .mlc-w-stat em{display:block;height:100%;border-radius:4px;background:var(--lumiverse-primary)}
+    .mlc-w-bonds{display:flex;gap:10px;justify-content:space-between;margin-top:6px;padding-top:6px;border-top:1px solid var(--lumiverse-border);font-size:10px;color:var(--lumiverse-text-muted)}
+    .mlc-w-bonds b{color:var(--lumiverse-text);font-weight:600}
   `);
   let state=null,available=false,view='home',busy=false,error='',petHop=false;
   let currentChatId=null; let seq=0; const pending=new Set();
+  let widgetEnabled=false,widgetHandle=null,widgetHoverOpen=false,widgetStatsPinned=false,widgetMenuOpen=false;
+  let widgetSavedPos=null,widgetPress=null,widgetPressTimer=null,widgetLongPressFired=false,widgetSuppressTapUntil=0;
+  let widgetLastTap=null,widgetDragOff=null,widgetResizeHandler=null,widgetUserTouched=false,widgetHopTimer=null;
   const root=document.createElement('div');root.className='mlc';tab.root.appendChild(root);
   const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const send=(type,data={})=>{const requestId='mlc-'+(++seq);pending.add(requestId);busy=true;error='';if(type==='care'||type==='diary'||type==='event')petHop=true;render();ctx.sendToBackend({type,requestId,chatId:currentChatId,...data});};
+  const currentActor=()=>root.querySelector('#mlc-actor')?.value||'user';
+  const readSetting=async(key,fallback)=>{try{if(ctx.settings&&typeof ctx.settings.get==='function'){const v=await ctx.settings.get(key);if(v!==undefined)return v;}}catch(e){}try{const raw=localStorage.getItem('mlc:'+key);return raw==null?fallback:JSON.parse(raw);}catch(e){return fallback;}};
+  const writeSetting=(key,value)=>{try{if(ctx.settings&&typeof ctx.settings.set==='function')Promise.resolve(ctx.settings.set(key,value)).catch(()=>{});}catch(e){}try{localStorage.setItem('mlc:'+key,JSON.stringify(value));}catch(e){}};
+  const send=(type,data={})=>{const requestId='mlc-'+(++seq);pending.add(requestId);busy=true;error='';if(type==='care'||type==='diary'||type==='event'){petHop=true;widgetHop();}render();ctx.sendToBackend({type,requestId,chatId:currentChatId,...data});};
   const dateLabel=d=>d?new Date(d+'T00:00:00').toLocaleDateString('en-US'):'Not set';
   const age=d=>d?Math.max(0,Math.floor((new Date().setHours(0,0,0,0)-new Date(d+'T00:00:00').getTime())/86400000)):0;
   const stat=(label,n)=>`<div class="mlc-stat"><b>${label} · ${n}/100</b><div class="mlc-bar"><i style="width:${Math.max(0,Math.min(100,Number(n)||0))}%"></i></div></div>`;
@@ -63,17 +94,223 @@ export function setup(ctx){
     <section class="mlc-card"><b>Our Bond</b><p class="mlc-muted">The pet recognizes the character and the user separately.</p><div class="mlc-grid">${stat('Character',state.bond.character)}${stat('User',state.bond.user)}</div></section>
     <section class="mlc-card"><b>Recent Daily Life</b>${state.diary.slice(-3).reverse().map(e=>`<div class="mlc-log"><b>${dateLabel(e.date)} · ${esc(e.type)}</b><p>${esc(e.text)}</p></div>`).join('')||'<p class="mlc-muted">No entries yet.</p>'}</section>`;
   }
-  function care(){return `${petBlock()}<section class="mlc-card"><b>Care Together</b><label class="mlc-label">Who cared</label><select id="mlc-actor" class="mlc-select"><option value="user">User</option><option value="character">Character</option></select><div class="mlc-grid">${[['feed','🍚 Feed'],['water','💧 Fresh Water'],['walk','🦮 Walk'],['play','🧸 Play'],['cuddle','🤲 Cuddle'],['rest','🛏️ Help Rest'],['clean','🧼 Hygiene']].map(([k,v])=>`<button class="mlc-btn" data-care="${k}">${v}</button>`).join('')}</div><p class="mlc-muted">Stats do not decrease just from offline time. Care for your pet and watch them hop with joy!</p></section>`;}
+  function care(){return `${petBlock()}<section class="mlc-card"><b>Care Together</b><label class="mlc-label">Who cared</label><select id="mlc-actor" class="mlc-select"><option value="user">User</option><option value="character">Character</option></select><div class="mlc-grid">${CARE_UI.map(([k,v])=>`<button class="mlc-btn" data-care="${k}">${v}</button>`).join('')}</div><p class="mlc-muted">Stats do not decrease just from offline time. Care for your pet and watch them hop with joy!</p></section>`;}
   function diary(){return `<section class="mlc-card"><b>Growth Diary Entry</b><form id="mlc-diary"><label class="mlc-label">Entry Type</label><select class="mlc-select" name="category"><option>Daily</option><option>Special Memory</option><option>Health</option><option>Growth</option></select><label class="mlc-label">Details</label><textarea class="mlc-area" name="text" maxlength="500" required></textarea><p><button class="mlc-btn primary">Save Entry</button></p></form></section><section class="mlc-card"><b>All Entries</b>${state.diary.slice().reverse().map(e=>`<div class="mlc-log"><b>${dateLabel(e.date)} · ${esc(e.type)}</b><p>${esc(e.text)}</p></div>`).join('')||'<p class="mlc-muted">No entries yet.</p>'}</section>`;}
   function memories(){const a=state.diary.filter(e=>['Special Memory','First Meeting','Growth'].includes(e.type));return `<section class="mlc-card"><b>Precious Moments</b>${a.slice().reverse().map(e=>`<div class="mlc-log"><b>✦ ${dateLabel(e.date)} · ${esc(e.type)}</b><p>${esc(e.text)}</p></div>`).join('')||'<p class="mlc-muted">No moments in the album yet.</p>'}</section>`;}
+  function widgetHasPet(){return !!(state&&state.pet);}
+  function widgetPanelHTML(s){
+    const p=s.pet,c=s.care||{},b=s.bond||{};
+    const m=moodEmoji(c)||'🐾';
+    const ws=(label,n)=>{const v=Math.max(0,Math.min(100,Math.round(Number(n)||0)));return `<div class="mlc-w-stat"><span>${label}</span><b>${v}</b><i><em style="width:${v}%"></em></i></div>`;};
+    return `<div class="mlc-w-head"><b>${esc(p.name)}</b><span aria-hidden="true">${m}</span><small>${esc(p.speciesLabel||SPECIES[p.species]||'')}</small></div><div class="mlc-w-grid">${ws('Mood',c.mood)}${ws('Health',c.health)}${ws('Fullness',c.hunger)}${ws('Hydration',c.hydration)}${ws('Energy',c.energy)}${ws('Hygiene',c.hygiene)}</div><div class="mlc-w-bonds"><span><b>Character</b> ${Math.round(Number(b.character)||0)}/100</span><span><b>User</b> ${Math.round(Number(b.user)||0)}/100</span></div>`;
+  }
+  function widgetPositionPanel(){
+    if(!widgetHandle)return;
+    let wr;try{wr=widgetHandle.root;}catch(e){return;}
+    const panel=wr&&wr.querySelector('.mlc-w-panel');if(!panel)return;
+    let pos={x:0,y:0};let vp={width:window.innerWidth||1024,height:window.innerHeight||768};
+    try{pos=widgetHandle.getPosition();}catch(e){return;}
+    try{const g=ctx.ui&&ctx.ui.geometry;if(g&&typeof g.layoutViewportSize==='function'){const s=g.layoutViewportSize();if(s&&s.width&&s.height)vp=s;}}catch(e){}
+    const gap=8;
+    const width=Math.max(180,Math.min(224,vp.width-16));
+    panel.style.width=width+'px';
+    const height=panel.offsetHeight||190;
+    let left=0;
+    if(pos.x+width<=vp.width-8)left=0;
+    else if(pos.x+WIDGET_SIZE-width>=8)left=WIDGET_SIZE-width;
+    else left=Math.max(8-pos.x,vp.width-8-width-pos.x);
+    const spaceBelow=vp.height-(pos.y+WIDGET_SIZE)-gap;
+    const spaceAbove=pos.y-gap;
+    let top=(spaceBelow>=height||spaceBelow>=spaceAbove)?(WIDGET_SIZE+gap):-(height+gap);
+    if(top>0&&pos.y+WIDGET_SIZE+gap+height>vp.height-8&&spaceAbove>=height)top=-(height+gap);
+    if(top<0&&pos.y-gap-height<8&&spaceBelow>=height)top=WIDGET_SIZE+gap;
+    panel.style.left=Math.round(left)+'px';
+    panel.style.top=Math.round(top)+'px';
+  }
+  function widgetSyncPanel(){
+    if(!widgetHandle)return;
+    let wr;try{wr=widgetHandle.root;}catch(e){return;}
+    const panel=wr&&wr.querySelector('.mlc-w-panel');if(!panel)return;
+    const open=widgetHasPet()&&(widgetHoverOpen||widgetStatsPinned);
+    panel.classList.toggle('open',open);
+    panel.setAttribute('aria-hidden',open?'false':'true');
+    if(open)widgetPositionPanel();
+  }
+  function widgetSyncVisibility(){
+    if(!widgetHandle)return;
+    const show=widgetHasPet();
+    try{if(widgetHandle.isVisible()!==show)widgetHandle.setVisible(show);}catch(e){if(/PLACEMENT_DESTROYED/.test(String(e&&e.message||e)))widgetHandle=null;}
+  }
+  function updateWidget(){
+    if(!widgetHandle)return;
+    widgetSyncVisibility();
+    if(!widgetHandle)return;
+    let wr;try{wr=widgetHandle.root;}catch(e){widgetHandle=null;return;}
+    if(!wr)return;
+    const img=wr.querySelector('.mlc-w-sprite');
+    const panel=wr.querySelector('.mlc-w-panel');
+    if(!widgetHasPet()){
+      widgetHoverOpen=false;widgetStatsPinned=false;widgetLastTap=null;
+      if(img){img.removeAttribute('src');img.setAttribute('data-src','');}
+      if(panel){panel.innerHTML='';panel.__html='';}
+      widgetSyncPanel();
+      return;
+    }
+    const src=spriteSrc(state.pet.species);
+    if(img&&img.getAttribute('data-src')!==src){img.setAttribute('data-src',src);img.src=src;}
+    const html=widgetPanelHTML(state);
+    if(panel&&panel.__html!==html){panel.__html=html;panel.innerHTML=html;}
+    widgetSyncPanel();
+  }
+  function widgetHop(){
+    if(!widgetHandle)return;
+    let wr;try{wr=widgetHandle.root;}catch(e){return;}
+    const img=wr&&wr.querySelector('.mlc-w-sprite');if(!img)return;
+    img.classList.remove('hop');void img.offsetWidth;img.classList.add('hop');
+    if(widgetHopTimer)clearTimeout(widgetHopTimer);
+    widgetHopTimer=setTimeout(()=>{widgetHopTimer=null;try{img.classList.remove('hop');}catch(e){}},600);
+  }
+  async function openWidgetMenu(x,y){
+    if(widgetMenuOpen||!widgetHasPet())return;
+    if(!ctx.ui||typeof ctx.ui.showContextMenu!=='function')return;
+    widgetMenuOpen=true;
+    const items=CARE_UI.map(([k,label])=>({key:'care:'+k,label}));
+    items.push({key:'div1',label:'',type:'divider'});
+    items.push({key:'event',label:"🎲 Today's Moment"});
+    items.push({key:'open',label:'Open Pet Panel'});
+    items.push({key:'div2',label:'',type:'divider'});
+    items.push({key:'disable',label:'Turn Off Widget',danger:true});
+    try{
+      const res=await ctx.ui.showContextMenu({position:{x,y},items});
+      const key=res&&res.selectedKey;
+      if(!key)return;
+      if(key.startsWith('care:')){
+        const action=key.slice(5);
+        if(CARE_UI.some(([k])=>k===action))send('care',{action,actor:currentActor()});
+      }else if(key==='event'){send('event');}
+      else if(key==='open'){try{tab.activate();}catch(e){}}
+      else if(key==='disable'){setWidgetEnabled(false);}
+    }catch(e){}
+    finally{widgetMenuOpen=false;}
+  }
+  function widgetOnWindowPointerMove(e){
+    if(!widgetPress||e.pointerId!==widgetPress.id)return;
+    if(Math.hypot(e.clientX-widgetPress.x,e.clientY-widgetPress.y)>10){
+      widgetPress.moved=true;
+      if(widgetPressTimer){clearTimeout(widgetPressTimer);widgetPressTimer=null;}
+    }
+  }
+  function widgetOnWindowPointerUp(e){
+    if(!widgetPress||e.pointerId!==widgetPress.id)return;
+    const press=widgetPress;
+    if(widgetPressTimer){clearTimeout(widgetPressTimer);widgetPressTimer=null;}
+    widgetPress=null;
+    const wasLong=widgetLongPressFired;widgetLongPressFired=false;
+    if(wasLong){widgetSuppressTapUntil=Date.now()+450;return;}
+    if(press.moved||Date.now()<widgetSuppressTapUntil)return;
+    if(Math.hypot(e.clientX-press.x,e.clientY-press.y)>10)return;
+    if(press.pointerType!=='touch'&&press.pointerType!=='pen')return;
+    const now=Date.now();
+    if(widgetLastTap&&now-widgetLastTap.t<380&&Math.hypot(e.clientX-widgetLastTap.x,e.clientY-widgetLastTap.y)<32){
+      widgetLastTap=null;widgetStatsPinned=!widgetStatsPinned;widgetSyncPanel();
+    }else{widgetLastTap={t:now,x:e.clientX,y:e.clientY};}
+  }
+  function widgetOnWindowPointerCancel(e){
+    if(!widgetPress||e.pointerId!==widgetPress.id)return;
+    if(widgetPressTimer){clearTimeout(widgetPressTimer);widgetPressTimer=null;}
+    widgetPress=null;widgetLongPressFired=false;
+  }
+  function widgetOnRootPointerDown(e){
+    if(e.pointerType==='mouse'||e.isPrimary===false)return;
+    if(e.button!==0&&e.pointerType!=='touch')return;
+    if(widgetPressTimer){clearTimeout(widgetPressTimer);widgetPressTimer=null;}
+    widgetPress={id:e.pointerId,x:e.clientX,y:e.clientY,pointerType:e.pointerType,moved:false};
+    widgetLongPressFired=false;
+    const press=widgetPress;
+    widgetPressTimer=setTimeout(()=>{
+      widgetPressTimer=null;
+      if(!widgetPress||widgetPress!==press||press.moved)return;
+      widgetLongPressFired=true;
+      try{navigator.vibrate&&navigator.vibrate(40);}catch(err){}
+      openWidgetMenu(press.x,press.y);
+    },500);
+  }
+  function ensureWidget(){
+    if(widgetHandle)return;
+    if(!ctx.ui||typeof ctx.ui.createFloatWidget!=='function')throw new Error('Floating widget is not supported by this Lumiverse version.');
+    const opts={width:WIDGET_SIZE,height:WIDGET_SIZE,chromeless:true,snapToEdge:true,tooltip:'My Little Family'};
+    if(widgetSavedPos&&Number.isFinite(widgetSavedPos.x)&&Number.isFinite(widgetSavedPos.y))opts.initialPosition={x:widgetSavedPos.x,y:widgetSavedPos.y};
+    const w=ctx.ui.createFloatWidget(opts);
+    widgetHandle=w;
+    const wr=w.root;
+    wr.className='mlc-w-root';
+    wr.setAttribute('role','group');
+    wr.setAttribute('aria-label','Pet widget');
+    wr.innerHTML='<img class="mlc-w-sprite" alt="" draggable="false"><div class="mlc-w-panel" role="status" aria-live="polite" aria-hidden="true"></div>';
+    wr.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse'){widgetHoverOpen=true;widgetSyncPanel();}});
+    wr.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse'){widgetHoverOpen=false;widgetSyncPanel();}});
+    wr.addEventListener('contextmenu',e=>{e.preventDefault();e.stopPropagation();openWidgetMenu(e.clientX,e.clientY);});
+    wr.addEventListener('pointerdown',widgetOnRootPointerDown);
+    window.addEventListener('pointermove',widgetOnWindowPointerMove);
+    window.addEventListener('pointerup',widgetOnWindowPointerUp);
+    window.addEventListener('pointercancel',widgetOnWindowPointerCancel);
+    widgetResizeHandler=()=>{if(widgetHandle)widgetPositionPanel();};
+    window.addEventListener('resize',widgetResizeHandler);
+    widgetDragOff=w.onDragEnd(pos=>{if(pos&&Number.isFinite(pos.x)&&Number.isFinite(pos.y)){widgetSavedPos={x:pos.x,y:pos.y};writeSetting(WIDGET_POS_KEY,widgetSavedPos);widgetPositionPanel();}});
+    updateWidget();
+  }
+  function destroyWidget(){
+    if(widgetPressTimer){clearTimeout(widgetPressTimer);widgetPressTimer=null;}
+    if(widgetHopTimer){clearTimeout(widgetHopTimer);widgetHopTimer=null;}
+    widgetPress=null;widgetLongPressFired=false;widgetHoverOpen=false;widgetStatsPinned=false;widgetLastTap=null;widgetMenuOpen=false;
+    if(widgetDragOff){try{widgetDragOff();}catch(e){}widgetDragOff=null;}
+    if(widgetResizeHandler){window.removeEventListener('resize',widgetResizeHandler);widgetResizeHandler=null;}
+    window.removeEventListener('pointermove',widgetOnWindowPointerMove);
+    window.removeEventListener('pointerup',widgetOnWindowPointerUp);
+    window.removeEventListener('pointercancel',widgetOnWindowPointerCancel);
+    if(widgetHandle){try{widgetHandle.destroy();}catch(e){}widgetHandle=null;}
+  }
+  async function setWidgetEnabled(want,options={}){
+    const next=!!want;
+    if(!options.fromLoad)widgetUserTouched=true;
+    if(next){
+      if(widgetEnabled&&widgetHandle){if(options.persist!==false)writeSetting(WIDGET_ENABLED_KEY,true);render();return;}
+      try{ensureWidget();widgetEnabled=true;error='';}
+      catch(err){
+        const msg=String(err&&err.message||err||'');
+        const denied=/PERMISSION_DENIED|ui_panels/i.test(msg);
+        if(denied&&options.requestPermission!==false&&ctx.permissions&&typeof ctx.permissions.request==='function'){
+          try{
+            await ctx.permissions.request(['ui_panels'],{reason:'Show the floating pet widget on the Lumiverse screen.'});
+            ensureWidget();widgetEnabled=true;error='';
+          }catch(err2){
+            widgetEnabled=false;
+            error='Floating widget requires the "UI panels" permission. Enable it in the Extensions panel.';
+          }
+        }else if(denied){
+          widgetEnabled=false;
+          error='Floating widget requires the "UI panels" permission. Enable it in the Extensions panel.';
+        }else{
+          widgetEnabled=false;
+          error='Could not create the floating widget: '+msg;
+        }
+      }
+    }else{
+      widgetEnabled=false;destroyWidget();error='';
+    }
+    if(options.persist!==false)writeSetting(WIDGET_ENABLED_KEY,widgetEnabled);
+    render();
+  }
   function render(){
     if(!root.isConnected)tab.root.appendChild(root);
     const body=!state?(available?'<section class="mlc-card">Loading…</section>':home()):view==='care'?care():view==='diary'?diary():view==='memories'?memories():home();
     root.innerHTML=`<header class="mlc-hero"><div class="mlc-muted">MY LITTLE FAMILY</div><div class="mlc-title">Our Little Family 🐾</div><div class="mlc-muted">One pet per chat · Raised together by character and user</div></header>
       <nav class="mlc-row">${[['home','Pet Home'],['care','Care'],['diary','Diary'],['memories','Memory Album']].map(([k,n])=>`<button class="mlc-btn" data-view="${k}" aria-pressed="${view===k}">${n}</button>`).join('')}</nav>
+      <label class="mlc-widget-opt" for="mlc-widget-toggle"><input type="checkbox" id="mlc-widget-toggle"${widgetEnabled?' checked':''}><span class="mlc-widget-opt-text"><b>Floating Pet Widget</b><span class="mlc-muted">Show the active pet as a draggable avatar. Hover or double-tap for stats; right-click or long-press for actions.</span></span></label>
       ${busy?'<p class="mlc-muted">Saving…</p>':''}${error?`<p role="alert" style="color:var(--lumiverse-danger,#e66)">${esc(error)}</p>`:''}${body}
       <p class="mlc-row"><button class="mlc-btn" data-action="reload">Refresh</button></p>`;
     petHop=false;
+    updateWidget();
   }
   const off=ctx.onBackendMessage(payload=>{
     if(payload?.requestId)pending.delete(payload.requestId);
@@ -88,13 +325,14 @@ export function setup(ctx){
   try{evUnsubs.push(ctx.events.on('CHAT_CHANGED',p=>{if(p&&typeof p.chatId==='string'&&p.chatId&&p.chatId!==currentChatId)onChat(p.chatId);}));}catch(e){}
   root.addEventListener('change',e=>{
     if(e.target.id==='mlc-species'){const pv=root.querySelector('#mlc-prev');if(pv)pv.innerHTML=`<img class="mlc-sprite" src="${spriteSrc(e.target.value)}" alt="">`;}
+    else if(e.target.id==='mlc-widget-toggle'){setWidgetEnabled(e.target.checked);}
   });
   root.addEventListener('click',e=>{
     const b=e.target.closest('button');if(!b)return;
     if(b.dataset.view){view=b.dataset.view;render();}
     else if(b.dataset.action==='reload')send('load');
     else if(b.dataset.action==='event')send('event');
-    else if(b.dataset.care)send('care',{action:b.dataset.care,actor:root.querySelector('#mlc-actor')?.value||'user'});
+    else if(b.dataset.care)send('care',{action:b.dataset.care,actor:currentActor()});
   });
   root.addEventListener('submit',e=>{
     if(e.target.id==='mlc-create'){
@@ -105,5 +343,12 @@ export function setup(ctx){
     }
   });
   render();send('load');
-  return ()=>{off();evUnsubs.forEach(u=>{try{u();}catch(e){}});style();tab.destroy();root.remove();};
+  (async()=>{
+    try{
+      const [enabled,pos]=await Promise.all([readSetting(WIDGET_ENABLED_KEY,false),readSetting(WIDGET_POS_KEY,null)]);
+      if(pos&&typeof pos==='object'&&Number.isFinite(pos.x)&&Number.isFinite(pos.y))widgetSavedPos={x:pos.x,y:pos.y};
+      if(enabled===true&&!widgetUserTouched)await setWidgetEnabled(true,{fromLoad:true,persist:false,requestPermission:false});
+    }catch(e){}
+  })();
+  return ()=>{off();evUnsubs.forEach(u=>{try{u();}catch(e){}});destroyWidget();style();tab.destroy();root.remove();};
 }
